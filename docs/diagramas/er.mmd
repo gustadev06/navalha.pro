@@ -1,0 +1,54 @@
+erDiagram
+    USUARIOS {
+        int id PK
+        varchar nome
+        varchar email UK
+        varchar telefone
+        varchar senha_hash
+        varchar perfil "cliente, barbeiro, recepcionista, dono"
+        boolean ativo
+        timestamp criado_em
+    }
+    SERVICOS {
+        int id PK
+        varchar nome UK
+        numeric preco
+        int duracao_min
+        boolean coberto_pelo_plano
+        boolean ativo
+    }
+    AGENDAMENTOS {
+        int id PK
+        int cliente_id FK "nulo no encaixe avulso"
+        varchar nome_cliente_avulso
+        int barbeiro_id FK
+        int servico_id FK
+        timestamp inicio
+        timestamp fim
+        varchar status
+        varchar origem
+        boolean usa_plano
+        numeric preco
+        timestamp criado_em
+    }
+    PLANOS {
+        int id PK
+        varchar nome
+        numeric preco
+        int cortes_por_mes
+        int duracao_dias
+    }
+    ASSINATURAS {
+        int id PK
+        int cliente_id FK
+        int plano_id FK
+        date inicio
+        date vencimento
+        numeric preco_pago
+        timestamp criado_em
+    }
+    USUARIOS ||--o{ AGENDAMENTOS : "agenda (cliente)"
+    USUARIOS ||--o{ AGENDAMENTOS : "atende (barbeiro)"
+    SERVICOS ||--o{ AGENDAMENTOS : "e realizado em"
+    USUARIOS ||--o{ ASSINATURAS : assina
+    PLANOS ||--o{ ASSINATURAS : "e contratado em"

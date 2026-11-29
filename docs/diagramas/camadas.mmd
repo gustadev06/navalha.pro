@@ -1,0 +1,57 @@
+classDiagram
+    direction TB
+    class AgendamentoService {
+        +horarios_livres(barbeiro_id, servico_id, dia) HorariosLivres
+        +listar(usuario, dia, barbeiro_id) list
+        +criar(usuario, dados) Agendamento
+        +remarcar(usuario, id, dados) Agendamento
+        +cancelar(usuario, id) Agendamento
+        +registrar_chegada(usuario, id) Agendamento
+        +concluir(usuario, id) Agendamento
+        -_validar_horario(barbeiro_id, inicio, fim)
+    }
+    class PlanoService {
+        +ativar_ou_renovar(cliente_id) AssinaturaOut
+        +minha_assinatura(cliente) AssinaturaOut
+        +resumo(assinatura) AssinaturaOut
+        +validar_uso(cliente_id, servico, inicio)
+    }
+    class AuthService {
+        +registrar_cliente(dados) Usuario
+        +autenticar(email, senha) Token
+    }
+    class PainelService {
+        +semana(inicio) PainelSemana
+        +faltas_por_cliente() list
+    }
+    class AgendamentoRepository {
+        +listar(...) list
+        +conflitos(barbeiro_id, inicio, fim) list
+        +marcar_faltas(antes_de) int
+        +contar_do_plano(...) int
+        +salvar(agendamento)
+    }
+    class PlanoRepository {
+        +obter_plano() Plano
+        +assinatura_vigente(cliente_id, dia) Assinatura
+        +salvar_assinatura(assinatura)
+    }
+    class UsuarioRepository {
+        +buscar_por_email(email) Usuario
+        +listar(perfil) list
+        +salvar(usuario)
+    }
+    class ServicoRepository {
+        +buscar_por_id(id) Servico
+        +possui_agendamentos(id) bool
+        +salvar(servico)
+    }
+    AgendamentoService --> PlanoService : valida o plano
+    AgendamentoService --> AgendamentoRepository
+    AgendamentoService --> UsuarioRepository
+    AgendamentoService --> ServicoRepository
+    PlanoService --> PlanoRepository
+    PlanoService --> AgendamentoRepository
+    AuthService --> UsuarioRepository
+    PainelService --> AgendamentoRepository
+    PainelService --> PlanoRepository

@@ -1,0 +1,77 @@
+classDiagram
+    direction TB
+    class Usuario {
+        +int id
+        +str nome
+        +str email
+        +str telefone
+        +str senha_hash
+        +Perfil perfil
+        +bool ativo
+        +datetime criado_em
+    }
+    class Perfil {
+        <<enumeration>>
+        CLIENTE
+        BARBEIRO
+        RECEPCIONISTA
+        DONO
+    }
+    class Servico {
+        +int id
+        +str nome
+        +Decimal preco
+        +int duracao_min
+        +bool coberto_pelo_plano
+        +bool ativo
+    }
+    class Agendamento {
+        +int id
+        +int cliente_id
+        +str nome_cliente_avulso
+        +int barbeiro_id
+        +int servico_id
+        +datetime inicio
+        +datetime fim
+        +StatusAgendamento status
+        +OrigemAgendamento origem
+        +bool usa_plano
+        +Decimal preco
+        +nome_do_cliente() str
+    }
+    class StatusAgendamento {
+        <<enumeration>>
+        AGENDADO
+        CHEGOU
+        CONCLUIDO
+        CANCELADO
+        FALTA
+    }
+    class OrigemAgendamento {
+        <<enumeration>>
+        ONLINE
+        ENCAIXE
+    }
+    class Plano {
+        +int id
+        +str nome
+        +Decimal preco
+        +int cortes_por_mes
+        +int duracao_dias
+    }
+    class Assinatura {
+        +int id
+        +int cliente_id
+        +int plano_id
+        +date inicio
+        +date vencimento
+        +Decimal preco_pago
+    }
+    Assinatura "0..*" --> "1" Plano : plano
+    Assinatura "0..*" --> "1" Usuario : cliente
+    Agendamento "0..*" --> "1" Usuario : cliente
+    Agendamento "0..*" --> "1" Usuario : barbeiro
+    Agendamento "0..*" --> "1" Servico : servico
+    Usuario ..> Perfil
+    Agendamento ..> StatusAgendamento
+    Agendamento ..> OrigemAgendamento

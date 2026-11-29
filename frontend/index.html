@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Navalha Pro</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2316213e%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 font-family=%22Arial%22 font-weight=%22700%22 fill=%22%23b8892d%22 text-anchor=%22middle%22%3EN%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- ============================================================ LOGIN -->
+  <main v-if="!usuario" class="tela-login">
+    <section class="cartao-login">
+      <div class="marca grande">Navalha <span>Pro</span></div>
+      <p class="sub">Agendamento para barbearias</p>
+
+      <div class="abas">
+        <button :class="{ativa: modoLogin === 'entrar'}" @click="modoLogin = 'entrar'">Entrar</button>
+        <button :class="{ativa: modoLogin === 'cadastrar'}" @click="modoLogin = 'cadastrar'">Criar conta</button>
+      </div>
+
+      <form v-if="modoLogin === 'entrar'" @submit.prevent="entrar">
+        <label>E-mail<input v-model.trim="login.email" type="email" required autocomplete="username"></label>
+        <label>Senha<input v-model="login.senha" type="password" required autocomplete="current-password"></label>
+        <button class="primario largo" :disabled="carregando">{{ carregando ? 'Entrando…' : 'Entrar' }}</button>
+      </form>
+
+      <form v-else @submit.prevent="cadastrar">
+        <label>Nome<input v-model.trim="cadastro.nome" required minlength="3"></label>
+        <label>E-mail<input v-model.trim="cadastro.email" type="email" required></label>
+        <label>Telefone com DDD<input v-model.trim="cadastro.telefone" required placeholder="(61) 99999-8888"></label>
+        <label>Senha<input v-model="cadastro.senha" type="password" required minlength="6"></label>
+        <button class="primario largo" :disabled="carregando">Criar conta</button>
+      </form>
+
+      <div class="demo">
+        <div class="demo-titulo">Contas de demonstração (senha Navalha@123)</div>
+        <div class="demo-botoes">
+          <button v-for="c in contasDemo" :key="c.email" class="chip" @click="preencher(c.email)">{{ c.rotulo }}</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================ SISTEMA -->
+  <template v-else>
+    <header class="topo">
+      <div class="marca">Navalha <span>Pro</span></div>
+      <div class="quem">
+        <span class="nome">{{ usuario.nome }}</span>
+        <span class="perfil">{{ rotuloPerfil[usuario.perfil] }}</span>
+        <button class="sair" @click="sair">Sair</button>
+      </div>
+    </header>
+
+    <main class="conteudo">
+
+      <!-- ------------------------------------------------ CLIENTE -->
+      <template v-if="usuario.perfil === 'cliente'">
+        <section class="grade-2">
+          <div class="cartao">
+            <h2>Agendar horário</h2>
+            <label>Serviço
+              <select v-model="agendar.servico_id" @change="limparHorarios">
+                <option disabled value="">Escolha o serviço</option>
+                <option v-for="s in servicos" :key="s.id" :value="s.id">{{ s.nome }} · {{ moeda(s.preco) }}</option>
+              </select>
+            </label>
+            <label>Barbeiro
+              <select v-model="agendar.barbeiro_id" @change="limparHorarios">
+                <option disabled value="">Escolha o barbeiro</option>
+                <option v-for="b in barbeiros" :key="b.id" :value="b.id">{{ b.nome }}</option>
+              </select>
+            </label>
+            <label>Data<input type="date" v-model="agendar.data" :min="hojeISO" @change="limparHorarios"></label>
+            <button class="secundario" @click="buscarHorarios(agendar)" :disabled="!agendar.servico_id || !agendar.barbeiro_id">Ver horários livres</button>
+
+            <div v-if="agendar.horarios" class="horarios">
+              <p v-if="!agendar.horarios.length" class="vazio">Nenhum horário livre nesse dia.</p>
+              <button v-for="h in agendar.horarios" :key="h" class="hora" :class="{escolhida: agendar.hora === h}" @click="agendar.hora = h">{{ h }}</button>
+            </div>
+
+            <label v-if="podeUsarPlano" class="check"><input type="checkbox" v-model="agendar.usa_plano"> Usar um corte do meu plano mensal</label>
+            <button class="primario largo" :disabled="!agendar.hora" @click="confirmarAgendamento">
+              {{ agendar.hora ? `Confirmar ${dataBR(agendar.data)} às ${agendar.hora}` : 'Escolha um horário' }}
+            </button>
+          </div>
+
+          <div class="cartao">
+            <h2>Meu plano mensal</h2>
+            <template v-if="plano">
+              <div class="saldo">
+                <div><strong>{{ plano.cortes_disponiveis }}</strong><span>disponíveis</span></div>
+                <div><strong>{{ plano.cortes_reservados }}</strong><span>agendados</span></div>
+                <div><strong>{{ plano.cortes_usados }}</strong><span>usados</span></div>
+              </div>
+              <p class="nota">{{ plano.cortes_por_mes }} cortes no mês · {{ plano.ativa ? 'vence em ' + dataBR(plano.vencimento) : 'venceu em ' + dataBR(plano.vencimento) }}</p>
+            </template>
+            <p v-else class="vazio">{{ planoMensagem }}</p>
+          </div>
+        </section>
+
+        <section class="cartao">
+          <h2>Meus agendamentos</h2>
+          <table v-if="meusAgendamentos.length">
+            <thead><tr><th>Quando</th><th>Serviço</th><th>Barbeiro</th><th>Situação</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="a in meusAgendamentos" :key="a.id">
+                <td>{{ dataHoraBR(a.inicio) }}</td>
+                <td>{{ a.servico_nome }}<span v-if="a.usa_plano" class="tag">plano</span></td>
+                <td>{{ a.barbeiro_nome }}</td>
+                <td><span class="status" :class="a.status">{{ rotuloStatus[a.status] }}</span></td>
+                <td class="acoes"><button v-if="a.status === 'agendado' && futuro(a.inicio)" class="perigo" @click="cancelar(a)">Cancelar</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="vazio">Você ainda não tem agendamentos.</p>
+        </section>
+      </template>
+
+      <!-- ------------------------------------------------ EQUIPE -->
+      <template v-else>
+        <nav v-if="usuario.perfil === 'dono'" class="abas abas-topo">
+          <button :class="{ativa: aba === 'agenda'}" @click="aba = 'agenda'">Agenda</button>
+          <button :class="{ativa: aba === 'painel'}" @click="abrirPainel">Painel da semana</button>
+        </nav>
+
+        <template v-if="aba === 'agenda'">
+          <section class="cartao">
+            <div class="cabecalho-cartao">
+              <h2>{{ usuario.perfil === 'barbeiro' ? 'Minha agenda' : 'Agenda do dia' }}</h2>
+              <input type="date" v-model="dataAgenda" @change="carregarAgenda">
+            </div>
+            <table v-if="agenda.length">
+              <thead><tr><th>Horário</th><th>Cliente</th><th>Serviço</th><th v-if="usuario.perfil !== 'barbeiro'">Barbeiro</th><th>Situação</th><th></th></tr></thead>
+              <tbody>
+                <tr v-for="a in agenda" :key="a.id">
+                  <td>{{ hora(a.inicio) }}–{{ hora(a.fim) }}</td>
+                  <td>{{ a.cliente_nome }}<span v-if="a.origem === 'encaixe'" class="tag">encaixe</span></td>
+                  <td>{{ a.servico_nome }}<span v-if="a.usa_plano" class="tag">plano</span></td>
+                  <td v-if="usuario.perfil !== 'barbeiro'">{{ a.barbeiro_nome }}</td>
+                  <td><span class="status" :class="a.status">{{ rotuloStatus[a.status] }}</span></td>
+                  <td class="acoes">
+                    <button v-if="a.status === 'agendado' && usuario.perfil !== 'barbeiro'" class="secundario" @click="acao(a, 'chegada')">Chegou</button>
+                    <button v-if="['agendado','chegou'].includes(a.status) && !futuro(a.inicio)" class="primario" @click="acao(a, 'concluir')">Concluir</button>
+                    <button v-if="['agendado','chegou'].includes(a.status) && usuario.perfil !== 'barbeiro'" class="perigo" @click="cancelar(a)">Cancelar</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="vazio">Nenhum atendimento nesse dia.</p>
+          </section>
+
+          <section v-if="usuario.perfil !== 'barbeiro'" class="grade-2">
+            <div class="cartao">
+              <h2>Encaixe (cliente sem horário)</h2>
+              <label>Nome do cliente<input v-model.trim="encaixe.nome" placeholder="Ex.: Pedro"></label>
+              <label>Serviço
+                <select v-model="encaixe.servico_id" @change="encaixe.horarios = null">
+                  <option disabled value="">Escolha o serviço</option>
+                  <option v-for="s in servicos" :key="s.id" :value="s.id">{{ s.nome }}</option>
+                </select>
+              </label>
+              <label>Barbeiro
+                <select v-model="encaixe.barbeiro_id" @change="encaixe.horarios = null">
+                  <option disabled value="">Escolha o barbeiro</option>
+                  <option v-for="b in barbeiros" :key="b.id" :value="b.id">{{ b.nome }}</option>
+                </select>
+              </label>
+              <button class="secundario" @click="buscarHorarios(encaixe)" :disabled="!encaixe.servico_id || !encaixe.barbeiro_id">Ver horários livres de {{ dataBR(dataAgenda) }}</button>
+              <div v-if="encaixe.horarios" class="horarios">
+                <p v-if="!encaixe.horarios.length" class="vazio">Sem horário livre para esse barbeiro.</p>
+                <button v-for="h in encaixe.horarios" :key="h" class="hora" :class="{escolhida: encaixe.hora === h}" @click="encaixe.hora = h">{{ h }}</button>
+              </div>
+              <button class="primario largo" :disabled="!encaixe.hora || !encaixe.nome" @click="registrarEncaixe">Registrar encaixe</button>
+            </div>
+
+            <div class="cartao">
+              <h2>Plano mensal</h2>
+              <label>Cliente
+                <select v-model="planoCliente">
+                  <option disabled value="">Escolha o cliente</option>
+                  <option v-for="c in clientes" :key="c.id" :value="c.id">{{ c.nome }} · {{ c.email }}</option>
+                </select>
+              </label>
+              <button class="primario largo" :disabled="!planoCliente" @click="ativarPlano">Ativar ou renovar plano</button>
+              <p class="nota">Plano de {{ moeda(configPlano?.preco) }} com {{ configPlano?.cortes_por_mes }} cortes. O pagamento é feito na recepção.</p>
+            </div>
+          </section>
+        </template>
+
+        <!-- ------------------------------------------------ PAINEL -->
+        <template v-if="aba === 'painel' && painel">
+          <section class="kpis">
+            <div class="kpi"><span>Faturamento em serviços</span><strong>{{ moeda(painel.faturamento_servicos_total) }}</strong></div>
+            <div class="kpi"><span>Planos vendidos</span><strong>{{ painel.planos_vendidos }}</strong><em>{{ moeda(painel.receita_planos) }}</em></div>
+            <div class="kpi"><span>Assinantes ativos</span><strong>{{ painel.assinantes_ativos }}</strong></div>
+            <div class="kpi"><span>Faltas na semana</span><strong>{{ painel.faltas }}</strong></div>
+          </section>
+          <p class="nota">Semana de {{ dataBR(painel.inicio) }} a {{ dataBR(painel.fim) }}</p>
+          <section class="grade-3">
+            <div class="cartao">
+              <h2>Atendimentos por barbeiro</h2>
+              <div v-for="b in painel.atendimentos_por_barbeiro" :key="b.barbeiro_id" class="barra">
+                <span>{{ b.barbeiro_nome }}</span>
+                <div class="trilho"><div class="preenchido" :style="{width: largura(b.atendimentos, maxAtendimentos)}"></div></div>
+                <strong>{{ b.atendimentos }}</strong>
+              </div>
+            </div>
+            <div class="cartao">
+              <h2>Horários de pico</h2>
+              <div v-for="h in painel.horarios_de_pico" :key="h.hora" class="linha"><span>{{ h.hora }}</span><strong>{{ h.atendimentos }}</strong></div>
+              <p v-if="!painel.horarios_de_pico.length" class="vazio">Sem movimento na semana.</p>
+            </div>
+            <div class="cartao">
+              <h2>Faturamento por serviço</h2>
+              <div v-for="f in painel.faturamento_por_servico" :key="f.servico" class="linha"><span>{{ f.servico }} ({{ f.atendimentos }})</span><strong>{{ moeda(f.total) }}</strong></div>
+              <p v-if="!painel.faturamento_por_servico.length" class="vazio">Nenhum serviço concluído na semana.</p>
+            </div>
+          </section>
+        </template>
+      </template>
+    </main>
+  </template>
+
+  <div class="avisos">
+    <div v-for="a in avisos" :key="a.id" class="aviso" :class="a.tipo">{{ a.texto }}</div>
+  </div>
+</div>
+
+<script src="vendor/vue.global.prod.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

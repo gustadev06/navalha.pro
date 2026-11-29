@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    actor U as Usuário
+    participant F as Frontend (Vue)
+    participant R as Rota /auth/login
+    participant A as AuthService
+    participant Repo as Repositório
+    participant Sec as security.py
+
+    U->>F: e-mail e senha
+    F->>R: POST /auth/login (username, password)
+    R->>A: autenticar(email, senha)
+    A->>Repo: buscar_por_email(email)
+    Repo-->>A: usuário (ou nada)
+    A->>Sec: verificar_senha(senha, senha_hash) com bcrypt
+    alt usuário inexistente, inativo ou senha errada
+        A-->>R: NaoAutenticado
+        R-->>F: 401 "E-mail ou senha inválidos."
+    else credenciais corretas
+        A->>Sec: criar_token(id, perfil)
+        Sec-->>A: JWT válido por 60 min
+        R-->>F: 200 {access_token, usuario}
+        F->>F: guarda o token e envia em toda requisição
+    end

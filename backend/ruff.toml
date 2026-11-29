@@ -1,0 +1,11 @@
+# Verificador de estilo e qualidade (ruff check app tests)
+line-length = 140
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "B008",   # Depends() nos parâmetros é o padrão do FastAPI
+    "UP017",  # timezone.utc mantém compatibilidade com Python 3.10
+    "UP042",  # (str, Enum) mantém compatibilidade com Python 3.10
+]

@@ -1,0 +1,34 @@
+sequenceDiagram
+    autonumber
+    actor C as Cliente
+    participant F as Frontend (Vue)
+    participant R as Rota /agendamentos
+    participant D as usuario_logado
+    participant S as AgendamentoService
+    participant P as PlanoService
+    participant Repo as Repositório
+    participant BD as PostgreSQL
+
+    C->>F: escolhe serviço, barbeiro e horário
+    F->>R: POST /agendamentos + token JWT
+    R->>D: valida o token
+    D-->>R: usuário logado (perfil cliente)
+    R->>S: criar(usuario, dados)
+    S->>Repo: marcar_faltas (RN06)
+    S->>S: horário dentro do funcionamento? (RN01)
+    S->>Repo: conflitos(barbeiro, inicio, fim) (RN03)
+    Repo->>BD: SELECT ... WHERE inicio < fim AND fim > inicio
+    BD-->>Repo: agendamentos sobrepostos
+    alt horário ocupado
+        S-->>R: Conflito
+        R-->>F: 409 {"erro": {"codigo": "conflito", ...}}
+        F-->>C: mensagem "O barbeiro já tem um atendimento nesse horário"
+    else horário livre
+        opt usa_plano = true
+            S->>P: validar_uso(cliente, servico, inicio) (RN09, RN10, RN12)
+        end
+        S->>Repo: salvar(agendamento)
+        Repo->>BD: INSERT INTO agendamentos
+        R-->>F: 201 agendamento criado
+        F-->>C: "Horário agendado!"
+    end

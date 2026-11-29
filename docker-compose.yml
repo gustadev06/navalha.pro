@@ -1,0 +1,33 @@
+# Sobe o banco PostgreSQL e a API com um comando: docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: navalha-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-navalha_pro}
+      POSTGRES_USER: ${POSTGRES_USER:-navalha}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+    ports:
+      - "5433:5432"   # 5433 no seu PC, para não brigar com um PostgreSQL já instalado
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    container_name: navalha-api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-navalha}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-navalha_pro}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dados_postgres:

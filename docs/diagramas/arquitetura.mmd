@@ -1,0 +1,13 @@
+flowchart LR
+    N["Navegador<br/>Frontend Vue.js<br/>/app"]
+    subgraph Docker["Docker Compose"]
+        subgraph API["Container api · FastAPI"]
+            direction TB
+            RT["Rotas<br/>api/routes"] --> SV["Serviços<br/>regras de negócio"]
+            SV --> RP["Repositórios<br/>SQLAlchemy"]
+            SW["Swagger<br/>/docs"]
+        end
+        DB[("Container db<br/>PostgreSQL 16")]
+    end
+    N -- "HTTP + JWT" --> RT
+    RP -- "SQL (ORM)" --> DB
